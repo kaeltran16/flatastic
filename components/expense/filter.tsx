@@ -9,6 +9,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import {
+    Calendar,
     Car,
     CheckCircle2,
     Clock,
@@ -30,6 +31,9 @@ interface ExpenseFiltersProps {
   onSearchChange?: (search: string) => void;
   personFilter?: { id: string; name: string } | null;
   onPersonFilterClear?: () => void;
+  month?: string;
+  monthOptions?: { value: string; label: string }[];
+  onMonthChange?: (month: string) => void;
 }
 
 const categories = [
@@ -52,6 +56,9 @@ export default function ExpenseFilters({
   onSearchChange,
   personFilter,
   onPersonFilterClear,
+  month = 'all',
+  monthOptions = [],
+  onMonthChange,
 }: ExpenseFiltersProps) {
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
   const [searchValue, setSearchValue] = useState('');
@@ -100,8 +107,9 @@ export default function ExpenseFilters({
     onSearchChange?.('');
     onCategoryChange?.('all');
     onStatusChange?.('all');
+    onMonthChange?.('all');
     setIsFiltersOpen(false);
-  }, [onSearchChange, onCategoryChange, onStatusChange]);
+  }, [onSearchChange, onCategoryChange, onStatusChange, onMonthChange]);
 
   const clearSearch = useCallback(() => {
     setSearchValue('');
@@ -118,8 +126,18 @@ export default function ExpenseFilters({
     onStatusChange?.('all');
   }, [onStatusChange]);
 
+  const clearMonth = useCallback(() => {
+    onMonthChange?.('all');
+  }, [onMonthChange]);
+
   const hasActiveFilters =
-    searchValue || categoryValue !== 'all' || statusValue !== 'all' || personFilter;
+    searchValue ||
+    categoryValue !== 'all' ||
+    statusValue !== 'all' ||
+    month !== 'all' ||
+    personFilter;
+
+  const selectedMonth = monthOptions.find((opt) => opt.value === month);
 
   const selectedCategory = categories.find(
     (cat) => cat.value === categoryValue
@@ -132,6 +150,7 @@ export default function ExpenseFilters({
     searchValue && 1,
     categoryValue !== 'all' && 1,
     statusValue !== 'all' && 1,
+    month !== 'all' && 1,
     personFilter && 1,
   ].filter(Boolean).length;
 
@@ -224,6 +243,23 @@ export default function ExpenseFilters({
                   </SelectItem>
                 );
               })}
+            </SelectContent>
+          </Select>
+
+          <Select value={month} onValueChange={(v) => onMonthChange?.(v)}>
+            <SelectTrigger
+              aria-label="Month filter"
+              className="w-[170px] h-11 border-2 focus:border-primary/50"
+            >
+              <SelectValue placeholder="Month" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All time</SelectItem>
+              {monthOptions.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>
+                  {opt.label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
 
@@ -330,6 +366,38 @@ export default function ExpenseFilters({
                 </Select>
               </div>
 
+              {/* Month Filter */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-medium text-foreground">
+                    Month
+                  </label>
+                  {month !== 'all' && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={clearMonth}
+                      className="h-6 px-2 text-xs text-muted-foreground"
+                    >
+                      Clear
+                    </Button>
+                  )}
+                </div>
+                <Select value={month} onValueChange={(v) => onMonthChange?.(v)}>
+                  <SelectTrigger className="w-full h-11">
+                    <SelectValue placeholder="Select month" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All time</SelectItem>
+                    {monthOptions.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
               {/* Clear All Button */}
               {hasActiveFilters && (
                 <div className="pt-2 border-t">
@@ -400,6 +468,23 @@ export default function ExpenseFilters({
                 onClick={clearStatus}
                 className="ml-1 hover:bg-green-200/50 dark:hover:bg-green-800/50 rounded p-0.5 transition-colors"
                 aria-label="Clear status filter"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          )}
+
+          {month !== 'all' && selectedMonth && (
+            <Badge
+              variant="secondary"
+              className="px-3 py-1 text-sm flex items-center gap-2 bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/30 dark:text-amber-300 dark:border-amber-800"
+            >
+              <Calendar className="h-3 w-3" />
+              {selectedMonth.label}
+              <button
+                onClick={clearMonth}
+                className="ml-1 hover:bg-amber-200/50 dark:hover:bg-amber-800/50 rounded p-0.5 transition-colors"
+                aria-label="Clear month filter"
               >
                 <X className="h-3 w-3" />
               </button>
