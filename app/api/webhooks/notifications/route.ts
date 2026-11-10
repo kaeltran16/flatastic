@@ -10,6 +10,9 @@ import { NextRequest, NextResponse } from 'next/server';
 const getDeeplinkUrl = (notificationType: string) => {
   switch (notificationType) {
     case 'chore_reminder':
+    case 'chore_expiring':
+    case 'chore_followup':
+    case 'chore_nudge':
       return '/chores';
     case 'expense_added':
       return '/expenses';

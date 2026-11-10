@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { PushSubscriptionSchema } from '@/lib/validations/push-subscription';
+import { randomUUID } from 'crypto';
 import webpush, { PushSubscription } from 'web-push';
 
 webpush.setVapidDetails(
@@ -79,6 +80,19 @@ export async function unsubscribeUser(endpoint: string) {
   }
 }
 
+// the service worker falls back to one shared tag, which makes every push
+// silently replace the previous one; it also only reads requireInteraction
+// at the top level, so is_urgent inside data has no effect on its own
+function displayOptions(data?: {
+  notificationId?: string;
+  is_urgent?: boolean | null;
+}) {
+  return {
+    tag: data?.notificationId ?? randomUUID(),
+    requireInteraction: Boolean(data?.is_urgent),
+  };
+}
+
 // Send notification to specific user by user_id
 export async function sendNotificationToUser(
   userId: string,
@@ -108,6 +122,7 @@ export async function sendNotificationToUser(
       body: message,
       icon: '/icon.png',
       badge: '/badge.png',
+      ...displayOptions(data),
       data: data || {},
       actions: [
         {
@@ -234,6 +249,7 @@ export async function sendNotificationToHousehold(
       body: message,
       icon: '/icon.png',
       badge: '/badge.png',
+      ...displayOptions(data),
       data: { ...data, householdId },
     });
 

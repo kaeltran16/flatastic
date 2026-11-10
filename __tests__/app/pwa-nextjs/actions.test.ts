@@ -6,7 +6,7 @@ jest.mock('web-push', () => ({
 }));
 jest.mock('@/lib/supabase/server');
 
-import { subscribeUser } from '@/app/pwa-nextjs/actions';
+import { sendNotificationToUser, subscribeUser } from '@/app/pwa-nextjs/actions';
 import { createClient } from '@/lib/supabase/server';
 
 const mockedCreateClient = createClient as jest.MockedFunction<typeof createClient>;
@@ -66,5 +66,49 @@ describe('subscribeUser', () => {
     const result = await subscribeUser(bad, 'UA');
     expect(result.success).toBe(false);
     expect(result.error).toMatch(/invalid|validation/i);
+  });
+});
+
+describe('push payload display options', () => {
+  const webpush = jest.requireMock('web-push').default;
+
+  function mockSubscriptions() {
+    const query: any = {
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockResolvedValue({
+        data: [{ endpoint: validSub.endpoint, p256dh: 'p', auth: 'a' }],
+        error: null,
+      }),
+    };
+    mockedCreateClient.mockResolvedValue({ from: jest.fn(() => query) } as any);
+  }
+
+  const sentPayload = (call = 0) =>
+    JSON.parse(webpush.sendNotification.mock.calls[call][1]);
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    webpush.sendNotification.mockResolvedValue({});
+    mockSubscriptions();
+  });
+
+  it('gives each notification its own tag so a newer push does not replace an older one', async () => {
+    await sendNotificationToUser('u1', 'A', 'a', { notificationId: 'n1' });
+    await sendNotificationToUser('u1', 'B', 'b', { notificationId: 'n2' });
+    await sendNotificationToUser('u1', 'C', 'c');
+    await sendNotificationToUser('u1', 'D', 'd');
+
+    const tags = [0, 1, 2, 3].map((i) => sentPayload(i).tag);
+    expect(tags[0]).toBe('n1');
+    expect(tags[1]).toBe('n2');
+    expect(new Set(tags).size).toBe(4);
+  });
+
+  it('keeps urgent notifications on screen until the user interacts', async () => {
+    await sendNotificationToUser('u1', 'A', 'a', { notificationId: 'n1', is_urgent: true });
+    await sendNotificationToUser('u1', 'B', 'b', { notificationId: 'n2', is_urgent: false });
+
+    expect(sentPayload(0).requireInteraction).toBe(true);
+    expect(sentPayload(1).requireInteraction).toBe(false);
   });
 });

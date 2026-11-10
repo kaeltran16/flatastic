@@ -4,11 +4,38 @@ import { TZDate } from '@date-fns/tz';
 import { endOfDay } from 'date-fns';
 import { NextResponse } from 'next/server';
 
+// 'followup' re-nudges chores still pending later the same evening
+const STAGES = {
+  initial: {
+    title: '⏰ Chore Expiring Today',
+    message: (name: string, dueTime: string) =>
+      `"${name}" expires today at ${dueTime}. Please complete it before it's overdue!`,
+    type: 'chore_expiring',
+  },
+  followup: {
+    title: 'Chore Still Pending',
+    message: (name: string, dueTime: string) =>
+      `"${name}" is still not done and becomes overdue at ${dueTime}.`,
+    type: 'chore_followup',
+  },
+} as const;
+
+type Stage = keyof typeof STAGES;
+
 export async function GET(request: Request) {
   try {
     if (!isValidWebhookSecret(request)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+
+    const stageParam = new URL(request.url).searchParams.get('stage') ?? 'initial';
+    if (!Object.hasOwn(STAGES, stageParam)) {
+      return NextResponse.json(
+        { error: `Unknown stage "${stageParam}"` },
+        { status: 400 }
+      );
+    }
+    const stage = STAGES[stageParam as Stage];
 
     const supabase = await createSystemClient();
 
@@ -64,9 +91,9 @@ export async function GET(request: Request) {
           {
             p_user_id: chore.assigned_to,
             p_household_id: chore.household_id,
-            p_title: '⏰ Chore Expiring Today',
-            p_message: `"${chore.name}" expires today at ${dueTime}. Please complete it before it's overdue!`,
-            p_type: 'chore_expiring',
+            p_title: stage.title,
+            p_message: stage.message(chore.name, dueTime),
+            p_type: stage.type,
             p_is_urgent: true,
           }
         );
@@ -81,12 +108,12 @@ export async function GET(request: Request) {
 
     return Response.json({
       success: true,
+      stage: stageParam,
       notifications_sent: notificationsSent,
       chores_expiring_today: choresExpiringToday?.length || 0,
       timestamp: nowISO,
       end_of_day_hcmc: endOfTodayISO,
       timezone: 'Asia/Ho_Chi_Minh',
-      scheduled_time: '6:00 PM GMT+7',
     });
   } catch (error: any) {
     console.error('Error sending chore expiration reminders:', error);

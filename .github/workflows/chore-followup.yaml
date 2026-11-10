@@ -1,0 +1,16 @@
+name: Chore follow-up reminder
+on:
+  schedule:
+    # Run at 21:00 GMT+7 (14:00 UTC), re-nudging chores still pending after the 18:00 reminder
+    - cron: '0 14 * * *'
+
+  workflow_dispatch:
+
+jobs:
+  send-chore-followups:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call chore-reminder (follow-up stage)
+        run: |
+          curl -X GET "https://flatastic02.vercel.app/api/webhooks/chore-reminder?stage=followup" \
+            -H "x-webhook-secret: ${{ secrets.WEBHOOK_SECRET }}"

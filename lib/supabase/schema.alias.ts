@@ -47,6 +47,7 @@ export type RecurringType = 'daily' | 'weekly' | 'monthly' | 'none';
 export type NotificationType =
   | 'chore_reminder'
   | 'chore_expiring'
+  | 'chore_followup'
   | 'expense_added'
   | 'payment_due'
   | 'water_outage'
