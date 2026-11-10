@@ -13,6 +13,7 @@ interface ExpenseStatsCardsProps {
   yourNetBalance: number;
   yourBalances: Balance[];
   currentUserId?: string;
+  monthLabel?: string;
 }
 
 export default function ExpenseStatsCards({
@@ -22,6 +23,7 @@ export default function ExpenseStatsCards({
   yourNetBalance,
   yourBalances,
   currentUserId,
+  monthLabel,
 }: ExpenseStatsCardsProps) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
@@ -42,7 +44,7 @@ export default function ExpenseStatsCards({
   const quickStats = [
     {
       icon: DollarSign,
-      label: 'Total This Month',
+      label: monthLabel ? `Total ${monthLabel}` : 'Total This Month',
       value: `$${totalExpenses.toFixed(2)}`,
       subtitle: 'Household expenses',
     },
@@ -50,7 +52,7 @@ export default function ExpenseStatsCards({
       icon: TrendingUp,
       label: 'Your Share',
       value: `$${yourTotalShare.toFixed(2)}`,
-      subtitle: 'Your portion',
+      subtitle: monthLabel ? `Your portion of ${monthLabel}` : 'Your portion',
     },
     {
       icon: Receipt,

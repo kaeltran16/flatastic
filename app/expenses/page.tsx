@@ -11,6 +11,13 @@ import { useBalances } from '@/hooks/use-balance';
 import { ExpenseFormData, useExpenses } from '@/hooks/use-expense';
 import { useHouseholdMembers } from '@/hooks/use-household-member';
 import { ExpenseWithDetails } from '@/lib/supabase/types';
+import {
+  currentMonthKey,
+  formatMonthLabel,
+  isExpenseInMonth,
+  listExpenseMonths,
+  netUnpaidForPersonInMonth,
+} from '@/lib/utils/expense-month';
 import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useState } from 'react';
 
@@ -19,6 +26,7 @@ export default function ExpensesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [monthFilter, setMonthFilter] = useState('all');
   const [balanceFilterUserId, setBalanceFilterUserId] = useState<string | null>(null);
 
   // Initialize balances hook first
@@ -48,11 +56,21 @@ export default function ExpensesPage() {
     currentUser?.household_id || null
   );
 
+  const monthOptions = useMemo(() => listExpenseMonths(expenses ?? []), [expenses]);
+  // a picked month whose last expense was deleted or re-dated falls back to all time
+  const activeMonth = monthOptions.some((opt) => opt.value === monthFilter)
+    ? monthFilter
+    : 'all';
+
   // Filter expenses based on current filters
   const filteredExpenses = useMemo(() => {
     if (!expenses) return [];
 
     return expenses.filter((expense) => {
+      if (activeMonth !== 'all' && !isExpenseInMonth(expense, activeMonth)) {
+        return false;
+      }
+
       // Balance filter - show expenses involving selected person
       if (balanceFilterUserId) {
         const involvesSelectedPerson = 
@@ -95,32 +113,21 @@ export default function ExpensesPage() {
 
       return true;
     });
-  }, [expenses, searchQuery, categoryFilter, statusFilter, balanceFilterUserId]);
+  }, [expenses, searchQuery, categoryFilter, statusFilter, balanceFilterUserId, activeMonth]);
 
   // Calculate filtered stats
   const filteredStats = useMemo(() => {
-    const totalExpenses = filteredExpenses
-      .filter(
-        (e) =>
-          e.created_at &&
-          new Date(e.created_at) >=
-            new Date(new Date().getFullYear(), new Date().getMonth(), 1)
-      )
-      .reduce((sum, expense) => sum + expense.amount, 0);
+    const statsMonth = activeMonth === 'all' ? currentMonthKey() : activeMonth;
+    const statsExpenses = filteredExpenses.filter((e) => isExpenseInMonth(e, statsMonth));
 
-    const yourTotalShare = filteredExpenses
-      .filter(
-        (e) =>
-          e.created_at &&
-          new Date(e.created_at) >=
-            new Date(new Date().getFullYear(), new Date().getMonth(), 1)
-      )
-      .reduce((sum, expense) => {
-        const yourShare = expense.splits?.find(
-          (split) => split.user_id === currentUser?.id
-        );
-        return sum + (yourShare?.amount_owed || 0);
-      }, 0);
+    const totalExpenses = statsExpenses.reduce((sum, expense) => sum + expense.amount, 0);
+
+    const yourTotalShare = statsExpenses.reduce((sum, expense) => {
+      const yourShare = expense.splits?.find(
+        (split) => split.user_id === currentUser?.id
+      );
+      return sum + (yourShare?.amount_owed || 0);
+    }, 0);
 
     const pendingExpenses = filteredExpenses.filter(
       (expense) => expense.status === 'pending'
@@ -137,7 +144,28 @@ export default function ExpensesPage() {
       pendingExpenses,
       filteredTotal,
     };
-  }, [filteredExpenses, currentUser?.id]);
+  }, [filteredExpenses, currentUser?.id, activeMonth]);
+
+  const balanceFilterName = balanceFilterUserId
+    ? householdMembers.find((m) => m.id === balanceFilterUserId)?.full_name || 'Unknown'
+    : null;
+
+  // over the full list so search/category/status don't change what the person owes for the month
+  const owedText = useMemo(() => {
+    if (!balanceFilterUserId || activeMonth === 'all' || !currentUser) return null;
+    const net = netUnpaidForPersonInMonth(
+      expenses ?? [],
+      currentUser.id,
+      balanceFilterUserId,
+      activeMonth
+    );
+    const monthLabel = formatMonthLabel(activeMonth);
+    if (net === 0) return `Settled up for ${monthLabel}`;
+    const amount = `$${Math.abs(net).toFixed(2)}`;
+    return net > 0
+      ? `${balanceFilterName} owes you ${amount} in ${monthLabel}`
+      : `You owe ${balanceFilterName} ${amount} in ${monthLabel}`;
+  }, [expenses, currentUser, balanceFilterUserId, balanceFilterName, activeMonth]);
 
   // Combine loading states
   const loading = expensesLoading || balancesLoading || !currentUser;
@@ -357,6 +385,7 @@ export default function ExpensesPage() {
               yourNetBalance={yourNetBalance}
               yourBalances={yourBalances}
               currentUserId={currentUser?.id}
+              monthLabel={activeMonth === 'all' ? undefined : formatMonthLabel(activeMonth)}
             />
           </motion.div>
 
@@ -378,14 +407,14 @@ export default function ExpensesPage() {
               onCategoryChange={handleCategoryChange}
               onStatusChange={handleStatusChange}
               personFilter={
-                balanceFilterUserId
-                  ? {
-                      id: balanceFilterUserId,
-                      name: householdMembers.find(m => m.id === balanceFilterUserId)?.full_name || 'Unknown',
-                    }
+                balanceFilterUserId && balanceFilterName
+                  ? { id: balanceFilterUserId, name: balanceFilterName }
                   : null
               }
               onPersonFilterClear={() => setBalanceFilterUserId(null)}
+              month={activeMonth}
+              monthOptions={monthOptions}
+              onMonthChange={setMonthFilter}
             />
           </motion.div>
 
@@ -393,15 +422,21 @@ export default function ExpensesPage() {
           {(searchQuery ||
             categoryFilter !== 'all' ||
             statusFilter !== 'all' ||
+            activeMonth !== 'all' ||
             balanceFilterUserId) && (
             <motion.div
               variants={itemVariants}
               className="flex items-center justify-between text-xs text-muted-foreground py-2 px-1"
             >
-              <span>
-                <span className="font-medium text-foreground">{filteredExpenses.length}</span>
-                {' '}of {expenses?.length || 0} expenses
-              </span>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span>
+                  <span className="font-medium text-foreground">{filteredExpenses.length}</span>
+                  {' '}of {expenses?.length || 0} expenses
+                </span>
+                {owedText && (
+                  <span className="font-medium text-foreground">{owedText}</span>
+                )}
+              </div>
               {filteredStats.filteredTotal > 0 && (
                 <span className="font-medium">
                   Total: <span className="text-foreground">${filteredStats.filteredTotal.toFixed(2)}</span>
