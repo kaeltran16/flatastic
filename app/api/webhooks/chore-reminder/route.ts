@@ -13,7 +13,7 @@ const STAGES = {
     type: 'chore_expiring',
   },
   followup: {
-    title: 'Chore Still Pending',
+    title: '⚠️ Chore Still Pending',
     message: (name: string, dueTime: string) =>
       `"${name}" is still not done and becomes overdue at ${dueTime}.`,
     type: 'chore_followup',
