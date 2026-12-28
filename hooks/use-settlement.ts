@@ -233,7 +233,7 @@ export function useSettlements() {
               toUser: toUser,
               amount: Math.round(netAmount * 100) / 100, // Round to 2 decimal places
               related_splits: netSplits, // This now correctly has ExpenseSplitWithExpense[]
-              payment_link: fromUser.payment_link || '',
+              payment_link: toUser.payment_link || '',
             });
           }
         }

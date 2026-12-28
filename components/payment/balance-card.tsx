@@ -37,9 +37,13 @@ const BalanceCard = ({
     return currentUserId === balance.toUser.id;
   };
 
+  const isPayee = currentUserId === balance.toUser.id;
+
   const canSettle = (balance: Balance, currentUserId: string | undefined) => {
-    // Only the person who owes money can settle/pay
-    return currentUserId === balance.fromUser.id;
+    if (currentUserId === balance.fromUser.id) return true;
+    // settling covers the whole net balance, so a payee confirming from a
+    // single split's row could record more than they received
+    return isPayee && variant !== 'individual';
   };
 
   const cardVariants = {
@@ -284,7 +288,7 @@ const BalanceCard = ({
                         <motion.div variants={iconVariants}>
                           <DollarSign className="h-4 w-4 mr-1 sm:mr-2" />
                         </motion.div>
-                        Settle
+                        {isPayee ? 'Mark Received' : 'Settle'}
                       </Button>
                     </motion.div>
                   )}
@@ -476,7 +480,7 @@ const BalanceCard = ({
                           <motion.div variants={iconVariants}>
                             <CreditCard className="h-4 w-4 mr-2" />
                           </motion.div>
-                          Record Payment
+                          {isPayee ? 'Mark Received' : 'Record Payment'}
                         </Button>
                       </motion.div>
                     )}
@@ -521,7 +525,7 @@ const BalanceCard = ({
                         className="w-full h-9 text-sm"
                       >
                         <CreditCard className="h-4 w-4 mr-2" />
-                        Record Payment
+                        {isPayee ? 'Mark Received' : 'Record Payment'}
                       </Button>
                     </motion.div>
                   )}

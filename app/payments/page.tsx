@@ -83,17 +83,17 @@ export default function PaymentsPage() {
 
   const onRemind = async (balance: Balance) => {
     const supabase = await createClient();
-    if (balance.toUser.household_id !== currentUser?.household_id) {
+    if (balance.fromUser.household_id !== currentUser?.household_id) {
       toast.error('You are not authorized to send reminders for this payment');
       return;
     }
     const { error } = await supabase.rpc('create_notification_with_push', {
-      p_user_id: balance.toUser.id,
-      p_household_id: balance.toUser.household_id || undefined,
+      p_user_id: balance.fromUser.id,
+      p_household_id: balance.fromUser.household_id || undefined,
       p_title: '⏰ Reminder to pay',
       p_message: `You have an outstanding balance of ${balance.amount.toFixed(
         2
-      )} to ${balance.fromUser.full_name}. Please pay it before it's overdue!`,
+      )} to ${balance.toUser.full_name}. Please pay it before it's overdue!`,
       p_type: 'payment_due',
       p_is_urgent: true,
     });

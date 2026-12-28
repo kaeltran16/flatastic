@@ -179,22 +179,20 @@ export function BalancesSummary({
                           {isYouOwe ? '-' : '+'}${balance.amount.toFixed(2)}
                         </span>
 
-                        {isYouOwe && (
-                          <motion.div
-                            whileHover={{ scale: 1.05 }}
-                            whileTap={{ scale: 0.95 }}
+                        <motion.div
+                          whileHover={{ scale: 1.05 }}
+                          whileTap={{ scale: 0.95 }}
+                        >
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 px-3 text-xs gap-1.5"
+                            onClick={(e) => handleSettle(e, balance)}
                           >
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-8 px-3 text-xs gap-1.5"
-                              onClick={(e) => handleSettle(e, balance)}
-                            >
-                              <CreditCard className="h-3.5 w-3.5" />
-                              Pay
-                            </Button>
-                          </motion.div>
-                        )}
+                            <CreditCard className="h-3.5 w-3.5" />
+                            {isYouOwe ? 'Pay' : 'Mark Received'}
+                          </Button>
+                        </motion.div>
                       </div>
                     </motion.div>
                   );

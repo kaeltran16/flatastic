@@ -35,7 +35,12 @@ const SettlementDialog = ({
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentNote, setPaymentNote] = useState('');
   const [settlingPayment, setSettlingPayment] = useState(false);
-  const [activeTab, setActiveTab] = useState('digital');
+  const [selectedTab, setSelectedTab] = useState('digital');
+
+  const isPayee =
+    !!selectedBalance && selectedBalance.toUser.id === currentUserId;
+  // the payee is confirming money already received, so there is nothing to pay
+  const activeTab = isPayee ? 'manual' : selectedTab;
 
   // re-entrancy guard: setState is async, so a fast second click can fire
   // before `settlingPayment` flips and disables the button. A ref blocks the
@@ -173,20 +178,22 @@ const SettlementDialog = ({
                   transition={{ delay: 0.1 }}
                 >
                   <DialogTitle className="text-lg sm:text-xl">
-                    Settle Payment
+                    {isPayee ? 'Confirm Payment Received' : 'Settle Payment'}
                   </DialogTitle>
                   <DialogDescription className="text-sm sm:text-base mt-2">
-                    {selectedBalance && (
-                      <>
-                        Pay{' '}
-                        <strong>
-                          {selectedBalance.toUser.id === currentUserId
-                            ? 'yourself'
-                            : selectedBalance.toUser.full_name}
-                        </strong>{' '}
-                        ${selectedBalance.amount.toFixed(2)}
-                      </>
-                    )}
+                    {selectedBalance &&
+                      (isPayee ? (
+                        <>
+                          <strong>{selectedBalance.fromUser.full_name}</strong>{' '}
+                          owes you ${selectedBalance.amount.toFixed(2)}. Enter
+                          the amount you received.
+                        </>
+                      ) : (
+                        <>
+                          Pay <strong>{selectedBalance.toUser.full_name}</strong>{' '}
+                          ${selectedBalance.amount.toFixed(2)}
+                        </>
+                      ))}
                   </DialogDescription>
                 </motion.div>
               </DialogHeader>
@@ -200,25 +207,27 @@ const SettlementDialog = ({
                 >
                   <Tabs
                     value={activeTab}
-                    onValueChange={setActiveTab}
+                    onValueChange={setSelectedTab}
                     className="w-full"
                   >
-                    <TabsList className="grid w-full grid-cols-2 mb-4">
-                      <TabsTrigger
-                        value="digital"
-                        className="flex items-center gap-2 text-sm"
-                      >
-                        <Smartphone className="h-4 w-4" />
-                        Pay Now
-                      </TabsTrigger>
-                      <TabsTrigger
-                        value="manual"
-                        className="flex items-center gap-2 text-sm"
-                      >
-                        <CreditCard className="h-4 w-4" />
-                        Record Payment
-                      </TabsTrigger>
-                    </TabsList>
+                    {!isPayee && (
+                      <TabsList className="grid w-full grid-cols-2 mb-4">
+                        <TabsTrigger
+                          value="digital"
+                          className="flex items-center gap-2 text-sm"
+                        >
+                          <Smartphone className="h-4 w-4" />
+                          Pay Now
+                        </TabsTrigger>
+                        <TabsTrigger
+                          value="manual"
+                          className="flex items-center gap-2 text-sm"
+                        >
+                          <CreditCard className="h-4 w-4" />
+                          Record Payment
+                        </TabsTrigger>
+                      </TabsList>
+                    )}
 
                     <TabsContent
                       value="digital"
@@ -458,7 +467,7 @@ const SettlementDialog = ({
                             animate={{ opacity: 1, scale: 1 }}
                             exit={{ opacity: 0, scale: 0.8 }}
                           >
-                            Record Payment
+                            {isPayee ? 'Mark Received' : 'Record Payment'}
                           </motion.span>
                         )}
                       </AnimatePresence>
