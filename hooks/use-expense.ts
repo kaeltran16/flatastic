@@ -252,7 +252,7 @@ export function useExpenses() {
 
   // Settle expense
   const settleExpense = useCallback(
-    async (expense: ExpenseWithDetails) => {
+    async (expense: ExpenseWithDetails, splitId?: string) => {
       if (!currentUser) throw new Error('No current user');
       if (!currentUser.household_id) throw new Error('No household found');
 
@@ -260,13 +260,15 @@ export function useExpenses() {
       const snapshot =
         queryClient.getQueryData<ExpenseWithDetails[]>(queryKey);
       const isPayer = expense.paid_by === currentUser.id;
+      const isSettling = (split: ExpenseSplit) =>
+        splitId
+          ? split.id === splitId
+          : isPayer || split.user_id === currentUser.id;
       queryClient.setQueryData<ExpenseWithDetails[]>(queryKey, (prev) =>
         (prev ?? []).map((e) => {
           if (e.id !== expense.id) return e;
           const splits = e.splits.map((s) =>
-            isPayer || s.user_id === currentUser.id
-              ? { ...s, is_settled: true }
-              : s
+            isSettling(s) ? { ...s, is_settled: true } : s
           );
           const allSettled = splits.every((s) => s.is_settled);
           return {
@@ -280,7 +282,7 @@ export function useExpenses() {
       setIsSettlingExpense(true);
 
       try {
-        const result = await settleExpenseAction(expense.id);
+        const result = await settleExpenseAction(expense.id, splitId);
 
         if (!result.success) {
           throw new Error(result.error || 'Failed to settle expense');

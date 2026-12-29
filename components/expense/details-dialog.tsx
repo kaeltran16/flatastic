@@ -1,5 +1,6 @@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
     Dialog,
     DialogContent,
@@ -15,7 +16,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ExpenseFormData } from '@/hooks/use-expense';
-import { Profile } from '@/lib/supabase/schema.alias';
+import { ExpenseSplit, Profile } from '@/lib/supabase/schema.alias';
 import { ExpenseWithDetails } from '@/lib/supabase/types';
 import { formatDateRelatively } from '@/utils';
 import {
@@ -38,7 +39,7 @@ interface ExpenseDetailsDialogProps {
   currentUser: Profile;
   householdMembers: Profile[];
   trigger: React.ReactNode;
-  onSettle?: (expense: ExpenseWithDetails) => void;
+  onSettle?: (expense: ExpenseWithDetails, splitId?: string) => void;
   onEditExpense?: (
     expenseId: string,
     expenseData: ExpenseFormData
@@ -61,6 +62,9 @@ export default function ExpenseDetailsDialog({
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const [splitToConfirm, setSplitToConfirm] = useState<ExpenseSplit | null>(
+    null
+  );
 
   const isPayer = expense.paid_by === currentUser.id;
   const currentUserSplit = expense.splits.find(
@@ -283,6 +287,15 @@ export default function ExpenseDetailsDialog({
                               </span>
                               {split.is_settled ? (
                                 <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                              ) : isPayer && !isYou && onSettle ? (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-8 px-3 text-xs"
+                                  onClick={() => setSplitToConfirm(split)}
+                                >
+                                  Mark Received
+                                </Button>
                               ) : (
                                 <Clock className="h-4 w-4 text-amber-500" />
                               )}
@@ -342,6 +355,20 @@ export default function ExpenseDetailsDialog({
           )}
         </AnimatePresence>
       </Dialog>
+
+      {splitToConfirm && (
+        <ConfirmDialog
+          open
+          onOpenChange={(open) => !open && setSplitToConfirm(null)}
+          title="Confirm payment received"
+          description={`Mark $${splitToConfirm.amount_owed.toFixed(2)} from ${
+            householdMembers.find((m) => m.id === splitToConfirm.user_id)
+              ?.full_name || 'Unknown'
+          } as received? This can't be undone.`}
+          confirmText="Confirm"
+          onConfirm={() => onSettle?.(expense, splitToConfirm.id)}
+        />
+      )}
 
       {/* Payment Dialog */}
       <PaymentDialog
