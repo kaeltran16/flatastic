@@ -26,7 +26,7 @@ interface ExpenseListProps {
   ) => Promise<void>;
   onDeleteExpense?: (expenseId: string) => Promise<void>;
   onViewDetails: (expense: ExpenseWithDetails) => void;
-  onSettle: (expense: ExpenseWithDetails) => void;
+  onSettle: (expense: ExpenseWithDetails, splitId?: string) => void;
   onExpenseUpdated?: () => void;
   householdMembers: Profile[];
   itemsPerPage?: number; // New optional prop to customize items per page

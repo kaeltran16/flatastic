@@ -21,7 +21,7 @@ import ExpenseDialog from './expense-dialog';
 interface ExpenseCardProps {
   expense: ExpenseWithDetails;
   onViewDetails?: (expense: ExpenseWithDetails) => void;
-  onSettle?: (expense: ExpenseWithDetails) => void;
+  onSettle?: (expense: ExpenseWithDetails, splitId?: string) => void;
   onEditExpense?: (
     expenseId: string,
     expenseData: ExpenseFormData
@@ -222,7 +222,7 @@ export default function ExpenseCard({
                 onExpenseUpdated={onExpenseUpdated}
                 trigger={
                   <Button variant="outline" className="w-full h-9 text-sm font-medium">
-                    View Details
+                    {isPayer && !isSettled ? 'Mark Received' : 'View Details'}
                   </Button>
                 }
               />

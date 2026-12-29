@@ -223,9 +223,12 @@ export default function ExpensesPage() {
     console.log('View details for expense:', expense);
   };
 
-  const handleSettle = async (expense: ExpenseWithDetails) => {
+  const handleSettle = async (
+    expense: ExpenseWithDetails,
+    splitId?: string
+  ) => {
     try {
-      await settleExpense(expense);
+      await settleExpense(expense, splitId);
       // No manual refresh needed - optimistic updates handle everything!
     } catch (error) {
       console.error('Failed to settle expense:', error);

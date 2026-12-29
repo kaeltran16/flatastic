@@ -532,7 +532,12 @@ export async function deleteExpenseAction(
 }
 
 // Settle expense server action
-export async function settleExpenseAction(expenseId: string): Promise<
+// With splitId, the payer confirms a single member's share; otherwise the payer
+// settles every split, and anyone else settles their own.
+export async function settleExpenseAction(
+  expenseId: string,
+  splitId?: string
+): Promise<
   ActionResult<{
     expenseId: string;
     isPayer: boolean;
@@ -567,29 +572,46 @@ export async function settleExpenseAction(expenseId: string): Promise<
 
     const isPayer = expense.paid_by === user.id;
 
+    if (splitId && !isPayer) {
+      return {
+        success: false,
+        error: 'Only the payer can confirm a payment was received',
+      };
+    }
+
     if (isPayer) {
-      // Payer settles all unsettled splits
       const unsettledSplits = expense.expense_splits.filter(
-        (split: any) => !split.is_settled
+        (split: any) => !split.is_settled && (!splitId || split.id === splitId)
       );
 
       if (unsettledSplits.length === 0) {
-        return { success: false, error: 'All splits are already settled' };
+        return {
+          success: false,
+          error: splitId
+            ? 'This share is already settled'
+            : 'All splits are already settled',
+        };
       }
 
-      const { error: settleError } = await supabase
+      const { data: settledSplits, error: settleError } = await supabase
         .from('expense_splits')
         .update({ is_settled: true })
         .in(
           'id',
           unsettledSplits.map((split: any) => split.id)
-        );
+        )
+        .select('id');
 
       if (settleError) {
         return {
           success: false,
           error: `Failed to settle splits: ${settleError.message}`,
         };
+      }
+
+      // rls filters out rows it won't let us update instead of raising an error
+      if (settledSplits?.length !== unsettledSplits.length) {
+        return { success: false, error: 'Not all splits could be settled' };
       }
     } else {
       // Individual user settles their own split
